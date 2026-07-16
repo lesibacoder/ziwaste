@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_batch_payment_tree" model="ir.ui.view">
+        <field name="name">batch.payment.tree</field>
+        <field name="model">batch.payment</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="payment_date"/>
+                <field name="partner_type"/>
+                <field name="company_id" optional="hide"/>
+                <field name="journal_id"/>
+                <field name="currency_id"/>
+                <field name="amount_total" widget="monetary"
+                       options="{'currency_field': 'currency_id'}"
+                       sum="Total Amount"/>
+                <field name="exported_ref"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'exported'"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state == 'validated'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_batch_payment_form" model="ir.ui.view">
+        <field name="name">batch.payment.form</field>
+        <field name="model">batch.payment</field>
+        <field name="arch" type="xml">
+            <form string="Batch Payment">
+                <header>
+                    <!--                    <button name="action_validate" type="object" string="Validate" invisible="state != 'draft'"-->
+                    <!--                            class="btn-primary"/>-->
+
+                    <button name="action_validate"
+                            type="object"
+                            string="Validate"
+                            groups="pastel_batch_payment.group_finance_clerk,pastel_batch_payment.group_finance_manager"
+                            invisible="state != 'draft'"
+                            class="btn-primary"/>
+
+                    <!--                    <button name="action_export_sage" type="object" string="Export to Sage"-->
+                    <!--                            invisible="state != 'validated'" class="oe_highlight"/>-->
+
+                    <button name="action_export_sage"
+                            type="object"
+                            string="Export to Sage"
+                            groups="pastel_batch_payment.group_finance_manager"
+                            invisible="state != 'validated'"
+                            class="oe_highlight"/>
+
+                    <!--                    <button name="action_pay_batch" type="object" string="Pay Batch"-->
+                    <!--                            invisible="state not in ('validated',)" class="btn-primary"/>-->
+                    <!--                    <button name="action_pay_batch"-->
+                    <!--                            type="object"-->
+                    <!--                            string="Pay Batch"-->
+                    <!--                            groups="pastel_batch_payment.group_finance_manager"-->
+                    <!--                            invisible="state not in ('validated','exported')"-->
+                    <!--                            class="btn-primary"/>-->
+                    <button name="action_open_receive_payment"
+                            type="object"
+                            string="Receive Payment"
+                            groups="pastel_batch_payment.group_finance_manager"
+                            invisible="state not in ('validated','exported')"
+                            class="btn-primary"/>
+
+                    <button name="action_cancel"
+                            string="Cancel Batch"
+                            type="object"
+                            class="btn-danger"
+                            invisible="state in ('draft','cancelled','paid')"/>
+
+                    <button
+                            name="%(action_batch_payment_statement)d"
+                            type="action"
+                            string="Print Statement"
+                            class="btn-primary" invisible="state not in ('partial','paid')"/>
+
+
+<!--                    <field name="state" options="{'clickable': True}" widget="statusbar"-->
+<!--                           statusbar_visible="draft,validated,exported,partial,paid,cancelled"/>-->
+                      <field name="state"  widget="statusbar"
+                           statusbar_visible="draft,validated,exported,partial,paid,cancelled"/>
+
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="state != 'draft'"/>
+                        </h1>
+                    </div>
+
+                    <separator string="Batch Information"/>
+                    <group>
+                        <group>
+                            <!--                            <field name="name" readonly="1"/>-->
+                            <field name="payment_date" widget="badge"
+                                   decoration-warning="1" readonly="state != 'draft'"/>
+                            <field name="partner_type" readonly="state != 'draft'"/>
+                            <field name="journal_id" options="{'no_create': True}" readonly="state != 'draft'"/>
+                            <field name="company_id" readonly="1"/>
+                        </group>
+                        <group>
+
+                            <field name="payment_method_line_id" domain="[('journal_id','=',journal_id)] "
+                                   context="{'default_journal_id': journal_id}" readonly="state != 'draft'"/>
+                            <field name="partner_id" invisible="partner_type != 'customer'"
+                                   readonly="state != 'draft'"/>
+                            <field name="currency_id" readonly="state != 'draft'"/>
+                            <field name="amount_total" readonly="1"/>
+                            <field name="exported_ref" readonly="1"/>
+
+
+                        </group>
+
+
+                    </group>
+
+                    <group string="Credit Information" invisible="credit_balance_before == 0">
+                        <group>
+
+                            <field name="credit_balance_before"
+                                   readonly="1"/>
+
+                            <field name="credit_applied"
+                                   readonly="1"/>
+
+                        </group>
+                        <group>
+
+                            <field name="credit_balance_after"
+                                   readonly="1"/>
+
+                            <field name="amount_due_after_credit"
+                                   readonly="1"/>
+                        </group>
+                    </group>
+
+
+                    <notebook>
+                        <page string="Lines">
+                            <!-- Button unchanged (keeps your context for the wizard) -->
+                            <button name="%(action_batch_payment_add_wizard)d"
+                                    type="action"
+                                    string="Select Posted Payments"
+                                    class="oe_highlight"
+                                    invisible="state != 'draft'"
+                                    context="{
+                                              'default_batch_id': active_id,
+                                              'bp_company_id': company_id,
+                                              'bp_journal_id': journal_id,
+                                              'bp_pml_id': payment_method_line_id,
+                                              'bp_partner_id': partner_id
+                                            }"/>
+
+                            <button name="action_load_outstanding_invoices"
+                                    type="object"
+                                    string="Load Outstanding Invoices"
+                                    class="btn-secondary ms-2"
+                                    invisible="state != 'draft'"/>
+
+                            <!-- IMPORTANT: pass header fields into the context of the x2many itself -->
+                            <field name="line_ids"
+                                   context="{
+                                             'default_batch_id': active_id,
+                                             'bp_company_id': company_id,
+                                             'bp_journal_id': journal_id,
+                                             'bp_pml_id': payment_method_line_id,
+                                             'bp_partner_id': partner_id
+                                           }"
+                                   readonly="state != 'draft'">
+                                <tree editable="bottom" multi_edit="True">
+
+                                    <!-- Use context.get(...) instead of parent.* so the filter actually applies -->
+                                    <field name="payment_id"
+                                           options="{'no_create': True, 'no_create_edit': True, 'no_open': False}"
+                                           domain="[
+                                                     ('state', '=', 'posted'),
+                                                     ('company_id', '=', context.get('bp_company_id')),
+                                                     ('in_exported_batch', '=', False),
+
+                                                     ('batch_invoice_id', '!=', False),
+
+                                                     ('batch_invoice_id.batch_payment_state', '=', 'not_paid'),
+
+                                                     '|',
+                                                       ('journal_id', '=', context.get('bp_journal_id')),
+                                                       ('journal_id', '!=', False),
+
+                                                     '|',
+                                                       ('payment_method_line_id', '=', context.get('bp_pml_id')),
+                                                       ('payment_method_line_id', '!=', False),
+
+                                                     '|', '&amp;',
+                                                       ('partner_id', '=', context.get('bp_partner_id')),
+                                                       ('partner_id', '!=', False),
+                                                       ('partner_id', '=', False)
+                                                   ]"/>
+
+
+                                    <!-- Columns -->
+                                    <field name="date"/>
+                                    <field name="journal_id"/>
+                                    <field name="company_id"/>
+                                    <field name="source_batch_id"/>
+                                    <field name="payment_method_line_id"/>
+                                    <field name="partner_id"/>
+                                    <field name="currency_id"/>
+
+                                    <field name="amount"
+                                           widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"
+                                           sum="Total Amount"/>
+
+                                    <field name="status" widget="badge" decoration-success="status == 'posted'"/>
+                                    <field name="communication"/>
+                                </tree>
+                            </field>
+
+                            <div class="clearfix"/>
+
+                            <group class="oe_subtotal_footer oe_right">
+
+                                <field name="currency_id" invisible="1"/>
+
+                                <field name="amount_due"
+                                       string="Batch Total"
+                                       readonly="1"
+                                       widget="monetary"
+                                       class="fw-bold"
+                                       options="{'currency_field': 'currency_id'}"/>
+
+                                <field name="amount_received"
+                                       string="Amount Received"
+                                       readonly="1"
+                                       widget="monetary"
+                                       class="fw-bold"
+                                       options="{'currency_field': 'currency_id'}"/>
+
+                                <div class="clearfix"/>
+                                <field name="payment_difference"
+                                       string="Balance Outstanding"
+                                       readonly="1"
+                                       widget="monetary"
+                                       class="text-danger fw-bold"
+                                       options="{'currency_field':'currency_id'}"/>
+
+                            </group>
+
+
+                        </page>
+
+                        <page string="Export History">
+                            <field name="export_history_ids" readonly="1">
+                                <tree>
+                                    <field name="export_date"/>
+                                    <field name="user_id"/>
+                                    <field name="state" widget="badge"
+                                           decoration-success="state == 'success'"
+                                           decoration-danger="state == 'failed'"/>
+                                    <field name="sage_reference"/>
+                                </tree>
+                            </field>
+                        </page>
+
+
+                        <page string="Notes">
+                            <group>
+                                <field name="note" widget="html"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids" groups="base.group_user"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_batch_payment" model="ir.actions.act_window">
+        <field name="name">Batch Payments</field>
+        <field name="res_model">batch.payment</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+</odoo>

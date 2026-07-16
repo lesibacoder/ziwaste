@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_helpdesk_root" name="Helpdesk" sequence="10"/>
+    <menuitem id="menu_helpdesk_ticket"
+              name="Tickets"
+              parent="menu_helpdesk_root"
+              action="action_helpdesk_tickets"
+              sequence="1"/>
+</odoo>
